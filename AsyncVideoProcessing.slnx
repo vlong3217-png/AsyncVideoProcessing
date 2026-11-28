@@ -1,3 +1,6 @@
 <Solution>
   <Project Path="Media.Api/Media.Api.csproj" />
+  <Project Path="Media.Data/Media.Data.csproj" Id="e4545d86-1548-4b79-9394-89808d79e447" />
+  <Project Path="Media.Shared/Media.Shared.csproj" />
+  <Project Path="Media.Worker/Media.Worker.csproj" />
 </Solution>
