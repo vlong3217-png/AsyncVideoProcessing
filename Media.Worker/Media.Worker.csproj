@@ -16,8 +16,4 @@
     <ProjectReference Include="..\Media.Data\Media.Data.csproj" />
     <ProjectReference Include="..\Media.Shared\Media.Shared.csproj" />
   </ItemGroup>
-
-  <ItemGroup>
-    <Folder Include="Services\" />
-  </ItemGroup>
 </Project>
