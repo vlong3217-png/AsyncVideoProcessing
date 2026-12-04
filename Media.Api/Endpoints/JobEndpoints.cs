@@ -1,4 +1,4 @@
-﻿
+
 using Microsoft.EntityFrameworkCore;
 using Media.Data.Data;
 using Media.Data.Models;
@@ -9,6 +9,25 @@ public static class JobEndpoints
 {
     public static void MapJobEndpoints(this WebApplication app)
     {
+        app.MapGet("/jobs", async (AppDbContext db) =>
+        {
+            var jobs = await db.Jobs
+                .OrderByDescending(j => j.CreatedAt)
+                .Select(j => new
+                {
+                    j.Id,
+                    j.VideoId,
+                    j.TaskType,
+                    j.Status,
+                    j.CreatedAt,
+                    j.StartedAt,
+                    j.CompletedAt
+                })
+                .ToListAsync();
+
+            return Results.Ok(jobs);
+        });
+
         app.MapGet("/jobs/{id:guid}", async (
             Guid id,
             AppDbContext db) =>

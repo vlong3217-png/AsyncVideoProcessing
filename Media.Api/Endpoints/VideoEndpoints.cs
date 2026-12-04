@@ -1,4 +1,4 @@
-﻿
+
 using Media.Data.Models;
 using Media.Data.Data;
 using Microsoft.EntityFrameworkCore;
@@ -15,7 +15,8 @@ public static class VideoEndpoints
         app.MapPost("/videos", async (
             HttpRequest request,
             AppDbContext db,
-            IWebHostEnvironment env) =>
+            IWebHostEnvironment env,
+            IConfiguration configuration) =>
         {
             var form = await request.ReadFormAsync();
 
@@ -38,9 +39,13 @@ public static class VideoEndpoints
                 return Results.BadRequest("Dinh dang video khong hop le.");
             }
 
+            var configuredStorage = configuration["Storage:RootPath"];
+            var storageRoot = string.IsNullOrWhiteSpace(configuredStorage)
+                ? Path.Combine(env.ContentRootPath, "Storage")
+                : Path.GetFullPath(configuredStorage);
+
             string folderPath = Path.Combine(
-                env.ContentRootPath,
-                "Storage",
+                storageRoot,
                 "Uploads"
             );
 
@@ -101,7 +106,10 @@ public static class VideoEndpoints
 
         app.MapGet("/videos/{id:guid}", async (Guid id, AppDbContext db) =>
         {
-            var video = await db.Videos.FindAsync(id);
+            var video = await db.Videos
+                .Include(v => v.Jobs)
+                    .ThenInclude(j => j.JobResult)
+                .FirstOrDefaultAsync(v => v.Id == id);
 
             if (video == null)
             {
@@ -115,7 +123,25 @@ public static class VideoEndpoints
                 video.FilePath,
                 video.FileSize,
                 video.ContentType,
-                video.UploadedAt
+                video.UploadedAt,
+                Jobs = video.Jobs
+                    .OrderByDescending(j => j.CreatedAt)
+                    .Select(j => new
+                    {
+                        j.Id,
+                        j.VideoId,
+                        j.TaskType,
+                        j.Status,
+                        j.CreatedAt,
+                        j.StartedAt,
+                        j.CompletedAt,
+                        Result = j.JobResult == null ? null : new
+                        {
+                            j.JobResult.ThumbnailPath,
+                            j.JobResult.OutputPath,
+                            j.JobResult.MetadataJson
+                        }
+                    })
             });
         });
         app.MapPost("/videos/{id:guid}/jobs", async (
@@ -143,9 +169,10 @@ public static class VideoEndpoints
                 "Convert"
             };
 
-            if (!allowedTasks.Contains(
-                request.TaskType.Trim(),
-                StringComparer.OrdinalIgnoreCase))
+            var matchedTask = allowedTasks.FirstOrDefault(t =>
+                string.Equals(t, request.TaskType.Trim(), StringComparison.OrdinalIgnoreCase));
+
+            if (matchedTask == null)
             {
                 return Results.BadRequest("Loai xu ly khong hop le.");
             }
@@ -154,7 +181,7 @@ public static class VideoEndpoints
             {
                 Id = Guid.NewGuid(),
                 VideoId = id,
-                TaskType = request.TaskType.Trim(),
+                TaskType = matchedTask,
                 Status = "Pending",
                 CreatedAt = DateTime.UtcNow
             };
